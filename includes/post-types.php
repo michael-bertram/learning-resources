@@ -41,7 +41,7 @@ function learning_resources_register_post_type() {
 		'hierarchical' => true,
 		'menu_icon' => 'dashicons-welcome-learn-more',
 		'supports' => array( 'title', 'editor', 'author', 'thumbnail', 'excerpt', 'revisions', 'page-attributes' ),
-		'taxonomies' => array( 'learning_module' ),
+		'taxonomies' => array( 'learning_module', 'learning_level', 'learning_topic' ),
 	) );
 }
 add_action( 'init', 'learning_resources_register_post_type' );
