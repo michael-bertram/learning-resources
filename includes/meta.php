@@ -1,24 +1,29 @@
 <?php
-/** Learning Resource metadata. */
+/**
+ * Learning Resource metadata.
+ *
+ * Meta keys deliberately do not start with an underscore: protected keys cannot be used with block bindings,
+ * which themes rely on to display these fields.
+ */
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
 function learning_resources_register_meta() {
-	register_post_meta( 'learning_resource', '_learning_resource_type', array(
+	register_post_meta( 'learning_resource', 'learning_resource_type', array(
 		'type' => 'string', 'single' => true, 'default' => 'lesson',
 		'sanitize_callback' => 'sanitize_key', 'show_in_rest' => true,
 		'auth_callback' => 'learning_resources_meta_auth',
 	) );
-	register_post_meta( 'learning_resource', '_learning_resource_duration', array(
+	register_post_meta( 'learning_resource', 'learning_resource_duration', array(
 		'type' => 'integer', 'single' => true, 'default' => 0,
 		'sanitize_callback' => 'absint', 'show_in_rest' => true,
 		'auth_callback' => 'learning_resources_meta_auth',
 	) );
-	register_post_meta( 'learning_resource', '_learning_resource_difficulty', array(
+	register_post_meta( 'learning_resource', 'learning_resource_difficulty', array(
 		'type' => 'string', 'single' => true, 'default' => 'beginner',
 		'sanitize_callback' => 'sanitize_key', 'show_in_rest' => true,
 		'auth_callback' => 'learning_resources_meta_auth',
 	) );
-	register_post_meta( 'learning_resource', '_learning_resource_objectives', array(
+	register_post_meta( 'learning_resource', 'learning_resource_objectives', array(
 		'type' => 'array', 'single' => true, 'default' => array(),
 		'sanitize_callback' => 'learning_resources_sanitize_objectives',
 		'show_in_rest' => array( 'schema' => array( 'type' => 'array', 'items' => array( 'type' => 'string' ) ) ),

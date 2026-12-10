@@ -2,7 +2,8 @@
 	const el = wp.element.createElement;
 	const Fragment = wp.element.Fragment;
 	const registerPlugin = wp.plugins.registerPlugin;
-	const PluginDocumentSettingPanel = wp.editPost.PluginDocumentSettingPanel;
+	// wp.editor.PluginDocumentSettingPanel replaced the wp.editPost one in WordPress 6.6.
+	const PluginDocumentSettingPanel = ( wp.editor && wp.editor.PluginDocumentSettingPanel ) || wp.editPost.PluginDocumentSettingPanel;
 	const TextControl = wp.components.TextControl;
 	const TextareaControl = wp.components.TextareaControl;
 	const SelectControl = wp.components.SelectControl;
@@ -28,6 +29,7 @@
 			value: props.value || '',
 			onChange: props.onChange,
 			rows: props.multiline ? 4 : undefined,
+			type: props.type,
 			help: props.help
 		} );
 	}
@@ -81,12 +83,14 @@
 	function TutorialPanel() {
 		const state = useLearningMeta(); const meta = state.meta; const set = state.set;
 		return el( PluginDocumentSettingPanel, { name: 'tutorial-details', title: 'Tutorial Details', className: 'learning-resources-tutorial-panel' },
-			el( Field, { label: 'Introduction', multiline: true, value: meta._tutorial_intro, onChange: function ( v ) { set( '_tutorial_intro', v ); } } ),
-			el( Field, { label: 'Estimated duration (minutes)', value: meta._tutorial_duration, onChange: function ( v ) { set( '_tutorial_duration', parseInt( v, 10 ) || 0 ); } } ),
-			el( ListEditor, { label: 'Prerequisite', value: meta._tutorial_prerequisites, onChange: function ( v ) { set( '_tutorial_prerequisites', v ); } } ),
-			el( ListEditor, { label: 'Learning outcome', value: meta._tutorial_outcomes, onChange: function ( v ) { set( '_tutorial_outcomes', v ); } } ),
+			el( Field, { label: 'Introduction', multiline: true, value: meta.tutorial_intro, onChange: function ( v ) { set( 'tutorial_intro', v ); } } ),
+			el( Field, { label: 'Reviewed by', value: meta.tutorial_reviewed_by, onChange: function ( v ) { set( 'tutorial_reviewed_by', v ); } } ),
+			el( ListEditor, { label: 'Key takeaway', value: meta.tutorial_key_takeaways, onChange: function ( v ) { set( 'tutorial_key_takeaways', v ); } } ),
+			el( Field, { label: 'Estimated duration (minutes)', value: meta.tutorial_duration, onChange: function ( v ) { set( 'tutorial_duration', parseInt( v, 10 ) || 0 ); } } ),
+			el( ListEditor, { label: 'Prerequisite', value: meta.tutorial_prerequisites, onChange: function ( v ) { set( 'tutorial_prerequisites', v ); } } ),
+			el( ListEditor, { label: 'Learning outcome', value: meta.tutorial_outcomes, onChange: function ( v ) { set( 'tutorial_outcomes', v ); } } ),
 			el( 'h3', null, 'Steps' ),
-			el( ObjectListEditor, { label: 'Step', value: meta._tutorial_steps, onChange: function ( v ) { set( '_tutorial_steps', v ); }, fields: [
+			el( ObjectListEditor, { label: 'Step', value: meta.tutorial_steps, onChange: function ( v ) { set( 'tutorial_steps', v ); }, fields: [
 				{ key: 'title', label: 'Step title' }, { key: 'content', label: 'Instructions', multiline: true }, { key: 'code', label: 'Code example', multiline: true }, { key: 'language', label: 'Code language (e.g. php, javascript)' }
 			] } )
 		);
@@ -95,16 +99,24 @@
 	function WorkshopPanel() {
 		const state = useLearningMeta(); const meta = state.meta; const set = state.set;
 		return el( PluginDocumentSettingPanel, { name: 'workshop-details', title: 'Workshop Details', className: 'learning-resources-workshop-panel' },
-			el( Field, { label: 'Facilitator name', value: meta._workshop_facilitator_name, onChange: function ( v ) { set( '_workshop_facilitator_name', v ); } } ),
-			el( Field, { label: 'Facilitator biography', multiline: true, value: meta._workshop_facilitator_bio, onChange: function ( v ) { set( '_workshop_facilitator_bio', v ); } } ),
-			el( SelectControl, { label: 'Format', value: meta._workshop_format || 'online', options: [ { label: 'Online', value: 'online' }, { label: 'In person', value: 'in_person' }, { label: 'Hybrid', value: 'hybrid' } ], onChange: function ( v ) { set( '_workshop_format', v ); } } ),
-			el( Field, { label: 'Venue', value: meta._workshop_venue, onChange: function ( v ) { set( '_workshop_venue', v ); } } ),
+			el( Field, { label: 'Facilitator name', value: meta.workshop_facilitator_name, onChange: function ( v ) { set( 'workshop_facilitator_name', v ); } } ),
+			el( Field, { label: 'Facilitator biography', multiline: true, value: meta.workshop_facilitator_bio, onChange: function ( v ) { set( 'workshop_facilitator_bio', v ); } } ),
+			el( SelectControl, { label: 'Format', value: meta.workshop_format || 'online', options: [ { label: 'Online', value: 'online' }, { label: 'In person', value: 'in_person' }, { label: 'Hybrid', value: 'hybrid' } ], onChange: function ( v ) { set( 'workshop_format', v ); } } ),
+			el( Field, { label: 'Venue', value: meta.workshop_venue, onChange: function ( v ) { set( 'workshop_venue', v ); } } ),
+			el( Field, { label: 'Start', type: 'datetime-local', value: meta.workshop_start, onChange: function ( v ) { set( 'workshop_start', v ); } } ),
+			el( Field, { label: 'End', type: 'datetime-local', value: meta.workshop_end, onChange: function ( v ) { set( 'workshop_end', v ); } } ),
+			el( Field, { label: 'Timezone (e.g. Europe/London)', value: meta.workshop_timezone, help: 'Start and end are in this timezone. Leave blank to use the site timezone.', onChange: function ( v ) { set( 'workshop_timezone', v ); } } ),
+			el( SelectControl, { label: 'Registration status', value: meta.workshop_status || 'open', options: [ { label: 'Open', value: 'open' }, { label: 'Waitlist', value: 'waitlist' }, { label: 'Closed', value: 'closed' }, { label: 'Cancelled', value: 'cancelled' } ], onChange: function ( v ) { set( 'workshop_status', v ); } } ),
+			el( Field, { label: 'Total seats', type: 'number', value: meta.workshop_seats_total, onChange: function ( v ) { set( 'workshop_seats_total', parseInt( v, 10 ) || 0 ); } } ),
+			el( Field, { label: 'Seats remaining', type: 'number', value: meta.workshop_seats_remaining, onChange: function ( v ) { set( 'workshop_seats_remaining', parseInt( v, 10 ) || 0 ); } } ),
+			el( Field, { label: 'Price (e.g. Free or $45)', value: meta.workshop_price, onChange: function ( v ) { set( 'workshop_price', v ); } } ),
+			el( Field, { label: 'Registration URL', type: 'url', value: meta.workshop_registration_url, onChange: function ( v ) { set( 'workshop_registration_url', v ); } } ),
 			el( 'h3', null, 'Sessions' ),
-			el( ObjectListEditor, { label: 'Session', value: meta._workshop_sessions, onChange: function ( v ) { set( '_workshop_sessions', v ); }, fields: [
+			el( ObjectListEditor, { label: 'Session', value: meta.workshop_sessions, onChange: function ( v ) { set( 'workshop_sessions', v ); }, fields: [
 				{ key: 'title', label: 'Session title' }, { key: 'description', label: 'Description', multiline: true }, { key: 'video_url', label: 'Video / recording URL' }, { key: 'duration_minutes', label: 'Duration (minutes)', defaultValue: 0 }
 			] } ),
 			el( 'h3', null, 'Materials' ),
-			el( ObjectListEditor, { label: 'Material', value: meta._workshop_materials, onChange: function ( v ) { set( '_workshop_materials', v ); }, fields: [
+			el( ObjectListEditor, { label: 'Material', value: meta.workshop_materials, onChange: function ( v ) { set( 'workshop_materials', v ); }, fields: [
 				{ key: 'title', label: 'Material title' }, { key: 'url', label: 'Material URL' }
 			] } )
 		);

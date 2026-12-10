@@ -1,0 +1,25 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "learning-resources/tutorial-steps",
+	"title": "Tutorial Steps",
+	"category": "widgets",
+	"icon": "editor-ol",
+	"description": "Shows the steps saved with a tutorial, each with a heading, instructions, an optional code example and an anchor link.",
+	"keywords": [ "tutorial", "steps", "lesson", "code" ],
+	"textdomain": "learning-resources",
+	"usesContext": [ "postId" ],
+	"attributes": {
+		"headingLevel": { "type": "integer", "default": 2 },
+		"showCode": { "type": "boolean", "default": true }
+	},
+	"supports": {
+		"html": false,
+		"align": [ "wide", "full" ],
+		"color": { "background": true, "text": true, "link": true },
+		"spacing": { "margin": true, "padding": true, "blockGap": true },
+		"typography": { "fontSize": true, "lineHeight": true }
+	},
+	"editorScript": "file:./editor.js",
+	"render": "file:./render.php"
+}
