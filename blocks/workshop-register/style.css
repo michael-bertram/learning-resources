@@ -1,0 +1,16 @@
+/* Workshop Registration: neutral defaults that inherit the theme's colours and type. */
+.lr-register__form { display: grid; gap: .75rem; margin: 0; }
+.lr-register__form > p { margin: 0; }
+.lr-register__field { display: grid; gap: .3rem; }
+.lr-register__field label { font-size: .875em; font-weight: 600; }
+.lr-register__field input { width: 100%; box-sizing: border-box; padding: .65rem .8rem; font: inherit; color: inherit; background: transparent; border: 1px solid color-mix(in srgb, currentColor 30%, transparent); border-radius: 8px; }
+.lr-register__field input:focus { outline: 2px solid currentColor; outline-offset: 1px; }
+.lr-register__consent { font-size: .8125em; line-height: 1.45; }
+.lr-register__consent input { margin: 0 .45rem 0 0; vertical-align: -2px; }
+.lr-register__button { width: 100%; cursor: pointer; }
+.lr-register__button[disabled] { opacity: .6; cursor: wait; }
+.lr-register__full, .lr-register__closed { font-size: .9em; margin: 0; }
+.lr-register__message { margin: 0; padding: .7rem .9rem; border-radius: 8px; font-size: .9em; border: 1px solid currentColor; }
+.lr-register__message.is-error { border-color: #d63638; }
+.lr-register__hp { position: absolute !important; left: -9999px !important; width: 1px; height: 1px; overflow: hidden; }
+.lr-register__link { display: inline-block; text-align: center; }

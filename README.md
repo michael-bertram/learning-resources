@@ -33,6 +33,8 @@ Fields are registered post meta with REST support, and none start with an unders
 
 **Tutorial Steps** (`learning-resources/tutorial-steps`) renders a tutorial's steps as sections with a heading, instructions, an optional code example and a stable anchor id such as `step-2-sign-a-token`. Put it in a theme's single Tutorial template, after or instead of the post content.
 
+**Workshop Registration** (`learning-resources/workshop-register`) is a sign-up form for the current workshop. It fills seats first (`workshop_seats_total`, with `workshop_seats_remaining` kept up to date), then adds people to a waitlist. If the workshop has a `workshop_registration_url`, the block shows a link to it instead. Works without JavaScript; with it, the form submits in place.
+
 ## REST API
 
 - Learning Resources: `/wp-json/wp/v2/learning-resources`
@@ -51,6 +53,17 @@ Switch each on or off under **Settings > Learning Resources**. Only published, n
 - **Structured data** (on by default): schema.org JSON-LD in `<head>`. Tutorials are `LearningResource` and `HowTo`, workshops are `Event`, and posts are `BlogPosting` unless an SEO plugin is active. Filter with `learning_resources_schema`.
 - **Abilities API** (on by default, needs WordPress 6.9+): read-only abilities `learning-resources/list-workshops`, `learning-resources/search-tutorials` and `learning-resources/get-learning-path`. With the MCP Adapter plugin, AI clients can discover and call them.
 - **llms.txt** (off by default): a Markdown index of learning paths, tutorials, upcoming workshops and recent posts at `/llms.txt`.
+
+## Workshop registration and reports
+
+- **Registration**: registrants get a confirmation email with a cancel link (the link opens a confirmation page, so mail scanners cannot cancel by visiting it). When a registered person cancels, the first person on the waitlist gets the seat and an email. When a workshop fills, its status moves from `open` to `waitlist`, and back when a seat frees up. Public sign-ups are protected by validation, a honeypot field and rate limiting, not a nonce, because workshop pages are usually served from a page cache.
+- **Learning reports** (dashboard menu): workshops (seats, registered, waitlist, attended, no-shows, how full), learning-path progress (for each Module, how many people go straight on from one lesson to the next, with the biggest drop highlighted), most viewed content and a views-per-day trend. **Registrations** lists people per workshop, with attendance check-in, cancel and CSV export.
+- **Page statistics** (off by default, Settings > Learning Resources): one anonymous ping per view of a tutorial, workshop or post. No cookies; only daily totals are stored (`{prefix}lr_daily_stats`); Do Not Track and Global Privacy Control are respected; logged-in editors and bots are not counted. Learning-path progress uses the same-site referrer, so no visitor IDs are needed.
+- **Privacy**: registrant names and emails (`{prefix}lr_registrations`) are removed a set number of days after the workshop (default 180). Registrations appear in WordPress's Export and Erase Personal Data tools, and suggested privacy policy text is added.
+- **Intelligent Code Assistant**: when it is active, the reports screen shows its in-lesson numbers (explanations, questions, completions) and links to its Reader Insights, rather than tracking the same things twice.
+- **Abilities** (with the Abilities API setting on): `learning-resources/workshop-registration-summary`, `learning-resources/learning-path-progress` and `learning-resources/content-views`. These return counts only and need the reports capability (`edit_others_posts`, filterable with `learning_resources_reports_capability`).
+- REST: `POST /wp-json/learning-resources/v1/workshops/{id}/registrations` (public sign-up) and `POST /wp-json/learning-resources/v1/hit` (page-view ping).
+- Hooks: `learning_resources_registration_created`, `learning_resources_registration_cancelled`, filters `learning_resources_registration_email`, `learning_resources_registration_rate_limit`, `learning_resources_reports_post_types`, `learning_resources_reports_tracking_enabled`.
 
 ## Installation
 
