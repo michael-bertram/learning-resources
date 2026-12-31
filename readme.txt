@@ -4,7 +4,7 @@ Tags: learning, lessons, tutorials, workshops, curriculum, education, structured
 Requires at least: 6.6
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.4.0
+Stable tag: 0.4.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -44,6 +44,9 @@ Meta keys no longer start with an underscore. Values are migrated automatically,
 * Topics: /wp-json/wp/v2/learning-topics
 
 == Changelog ==
+
+= 0.4.1 =
+* Learning reports and Registrations screens redesigned to match the Intelligent Code dashboards: header, date range switcher, stat cards, a views chart, learning-path steps with the biggest drop highlighted, and ranked most-viewed pages.
 
 = 0.4.0 =
 * New Workshop Registration block: sign-up form that fills seats, then a waitlist; confirmation, waitlist and "place opened up" emails; cancel links.

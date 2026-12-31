@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Learning Resources
  * Description:       Structured learning content for WordPress, including lessons, tutorials and workshops.
- * Version:           0.4.0
+ * Version:           0.4.1
  * Requires at least: 6.6
  * Requires PHP:      7.4
  * Author:            Michael Bertram
@@ -12,7 +12,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-define( 'LEARNING_RESOURCES_VERSION', '0.4.0' );
+define( 'LEARNING_RESOURCES_VERSION', '0.4.1' );
 define( 'LEARNING_RESOURCES_FILE', __FILE__ );
 define( 'LEARNING_RESOURCES_DIR', plugin_dir_path( __FILE__ ) );
 

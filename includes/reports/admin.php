@@ -16,38 +16,130 @@ function learning_resources_reports_menu() {
 }
 add_action( 'admin_menu', 'learning_resources_reports_menu' );
 
-function learning_resources_reports_admin_css() {
-	$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
-	if ( ! $screen || false === strpos( (string) $screen->id, 'learning-resources-re' ) ) {
+/** Styles for the reports screens, shared look with the Intelligent Code dashboards. */
+function learning_resources_reports_admin_assets() {
+	$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+	if ( ! in_array( $page, array( 'learning-resources-reports', 'learning-resources-registrations' ), true ) ) {
 		return;
 	}
-	echo '<style>
-	.lr-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:16px 0 24px}
-	.lr-card{background:#fff;border:1px solid #dcdcde;border-radius:8px;padding:14px 16px}
-	.lr-card b{display:block;font-size:26px;line-height:1.2;margin-top:4px}
-	.lr-card span{color:#50575e}
-	.lr-section{margin:28px 0 8px}
-	.lr-bar{display:inline-block;height:8px;border-radius:4px;background:#2271b1;vertical-align:middle;margin-right:8px;min-width:2px}
-	.lr-drop td{background:#fcf0f1}
-	.lr-muted{color:#646970}
-	.lr-trend{display:flex;align-items:flex-end;gap:2px;height:48px;margin-top:8px}
-	.lr-trend i{flex:1;background:#72aee6;border-radius:2px 2px 0 0;min-height:1px}
-	.lr-status-waitlist{color:#996800}.lr-status-cancelled{color:#8c8f94;text-decoration:line-through}
-	</style>';
+	$file = 'assets/css/reports-admin.css';
+	wp_enqueue_style( 'learning-resources-reports-admin', plugins_url( $file, LEARNING_RESOURCES_FILE ), array(), (string) filemtime( LEARNING_RESOURCES_DIR . $file ) );
 }
-add_action( 'admin_head', 'learning_resources_reports_admin_css' );
+add_action( 'admin_enqueue_scripts', 'learning_resources_reports_admin_assets' );
 
-function learning_resources_reports_range_picker( $days, $page ) {
-	echo '<form method="get" style="margin-top:8px"><input type="hidden" name="page" value="' . esc_attr( $page ) . '"><label>' . esc_html__( 'Period', 'learning-resources' ) . ' <select name="range" onchange="this.form.submit()">';
-	foreach ( array( 7, 30, 90, 365 ) as $option ) {
-		/* translators: %d: number of days */
-		printf( '<option value="%1$d" %2$s>%3$s</option>', (int) $option, selected( $days, $option, false ), esc_html( sprintf( __( 'Last %d days', 'learning-resources' ), $option ) ) );
+/** Page header: eyebrow, title, one line of context and optional action buttons. */
+function learning_resources_reports_hero( $eyebrow, $title, $text, $actions = array() ) {
+	echo '<section class="lr-dash-hero"><div class="lr-dash-hero__copy">';
+	printf( '<span class="lr-dash-eyebrow">%1$s</span><h1>%2$s</h1><p>%3$s</p>', esc_html( $eyebrow ), esc_html( $title ), esc_html( $text ) );
+	echo '</div>';
+	if ( $actions ) {
+		echo '<div class="lr-dash-hero__actions">';
+		foreach ( $actions as $i => $action ) {
+			printf( '<a class="button%1$s" href="%2$s">%3$s</a> ', 0 === $i ? ' button-primary' : '', esc_url( $action['url'] ), esc_html( $action['label'] ) );
+		}
+		echo '</div>';
 	}
-	echo '</select></label> <noscript><button class="button">' . esc_html__( 'Show', 'learning-resources' ) . '</button></noscript></form>';
+	echo '</section>';
 }
 
+/** 7 / 30 / 90 days / 12 months switcher. */
+function learning_resources_reports_range_picker( $days, $page ) {
+	$items = array(
+		7   => __( '7 days', 'learning-resources' ),
+		30  => __( '30 days', 'learning-resources' ),
+		90  => __( '90 days', 'learning-resources' ),
+		365 => __( '12 months', 'learning-resources' ),
+	);
+	echo '<div class="lr-dash-toolbar"><nav class="lr-dash-range" aria-label="' . esc_attr__( 'Date range', 'learning-resources' ) . '">';
+	foreach ( $items as $value => $label ) {
+		$active = (int) $days === $value;
+		printf(
+			'<a href="%1$s" class="%2$s"%3$s>%4$s</a>',
+			esc_url( add_query_arg( array( 'page' => $page, 'range' => $value ), admin_url( 'admin.php' ) ) ),
+			$active ? 'is-active' : '',
+			$active ? ' aria-current="true"' : '',
+			esc_html( $label )
+		);
+	}
+	/* translators: %d: number of days */
+	echo '</nav><span class="lr-dash-toolbar__label">' . esc_html( 365 === (int) $days ? __( 'Last 12 months', 'learning-resources' ) : sprintf( __( 'Last %d days', 'learning-resources' ), (int) $days ) ) . '</span></div>';
+}
+
+/** A headline number card. $value null shows a dash. */
 function learning_resources_reports_card( $label, $value, $note = '' ) {
-	printf( '<div class="lr-card"><span>%1$s</span><b>%2$s</b>%3$s</div>', esc_html( $label ), esc_html( null === $value ? '–' : $value ), $note ? '<span class="lr-muted">' . esc_html( $note ) . '</span>' : '' );
+	printf(
+		'<div class="lr-dash-stat"><strong>%1$s</strong><span>%2$s</span>%3$s</div>',
+		esc_html( null === $value ? '–' : $value ),
+		esc_html( $label ),
+		$note ? '<small>' . esc_html( $note ) . '</small>' : ''
+	);
+}
+
+/** Open a white panel with a heading and an optional action (already escaped HTML). */
+function learning_resources_reports_panel_open( $title, $action = '', $class = '' ) {
+	printf( '<section class="lr-dash-card %1$s"><div class="lr-dash-card__head"><h2>%2$s</h2>%3$s</div>', esc_attr( $class ), esc_html( $title ), wp_kses_post( $action ) );
+}
+
+function learning_resources_reports_panel_close() {
+	echo '</section>';
+}
+
+function learning_resources_reports_count_badge( $n ) {
+	return '<span class="lr-dash-count">' . esc_html( number_format_i18n( (int) $n ) ) . '</span>';
+}
+
+function learning_resources_reports_empty( $text ) {
+	echo '<div class="lr-dash-empty"><p>' . esc_html( $text ) . '</p></div>';
+}
+
+/** Views per day as an inline SVG bar chart (no script), with a text summary for screen readers. */
+function learning_resources_reports_chart( $series ) {
+	$total = array_sum( $series );
+	if ( ! $series || ! $total ) {
+		learning_resources_reports_empty( __( 'No views counted in this period yet.', 'learning-resources' ) );
+		return;
+	}
+	$days   = array_keys( $series );
+	$counts = array_values( $series );
+	$count  = count( $counts );
+	$max    = max( 1, max( $counts ) );
+	$peak   = array_search( $max, $counts, true );
+	$width  = 760;
+	$height = 200;
+	$left   = 40;
+	$right  = 8;
+	$top    = 12;
+	$bottom = 26;
+	$plot_w = $width - $left - $right;
+	$plot_h = $height - $top - $bottom;
+	$slot   = $plot_w / $count;
+	$bar_w  = max( 1.5, $slot * ( $count > 60 ? 0.78 : 0.62 ) );
+	$ticks  = array_values( array_unique( array( 0, (int) ceil( $max / 2 ), $max ) ) );
+	/* translators: 1: total views, 2: number of days, 3: busiest day, 4: views that day */
+	$summary = sprintf( __( '%1$s views over %2$d days. Busiest day: %3$s with %4$s.', 'learning-resources' ), number_format_i18n( $total ), $count, date_i18n( 'M j', strtotime( $days[ $peak ] ) ), number_format_i18n( $max ) );
+
+	printf( '<svg class="lr-dash-chart" viewBox="0 0 %1$d %2$d" role="img" aria-label="%3$s" preserveAspectRatio="xMidYMid meet"><title>%4$s</title>', (int) $width, (int) $height, esc_attr( $summary ), esc_html( $summary ) );
+	foreach ( $ticks as $tick ) {
+		$y = round( $top + $plot_h - ( $tick / $max ) * $plot_h, 1 );
+		printf( '<line class="lr-dash-chart__grid" x1="%1$d" x2="%2$d" y1="%3$s" y2="%3$s" /><text class="lr-dash-chart__tick" x="%4$d" y="%5$s" text-anchor="end">%6$s</text>', (int) $left, (int) ( $width - $right ), esc_attr( $y ), (int) ( $left - 8 ), esc_attr( $y + 4 ), esc_html( number_format_i18n( $tick ) ) );
+	}
+	foreach ( $counts as $i => $n ) {
+		$bar_h = $n > 0 ? max( 2, ( $n / $max ) * $plot_h ) : 0;
+		$x     = $left + $i * $slot + ( $slot - $bar_w ) / 2;
+		/* translators: 1: date, 2: views */
+		$tip = sprintf( _n( '%1$s: %2$s view', '%1$s: %2$s views', $n, 'learning-resources' ), date_i18n( 'M j, Y', strtotime( $days[ $i ] ) ), number_format_i18n( $n ) );
+		printf( '<rect class="lr-dash-chart__bar%1$s" x="%2$s" y="%3$s" width="%4$s" height="%5$s" rx="2"><title>%6$s</title></rect>', 0 === $n ? ' is-empty' : '', esc_attr( round( $x, 2 ) ), esc_attr( round( $top + $plot_h - $bar_h, 2 ) ), esc_attr( round( $bar_w, 2 ) ), esc_attr( round( $bar_h, 2 ) ), esc_html( $tip ) );
+	}
+	foreach ( array_unique( array( 0, (int) floor( ( $count - 1 ) / 2 ), $count - 1 ) ) as $i ) {
+		$anchor = 0 === $i ? 'start' : ( $count - 1 === $i ? 'end' : 'middle' );
+		printf( '<text class="lr-dash-chart__label" x="%1$s" y="%2$d" text-anchor="%3$s">%4$s</text>', esc_attr( round( $left + $i * $slot + $slot / 2, 1 ) ), (int) ( $height - 6 ), esc_attr( $anchor ), esc_html( date_i18n( 'M j', strtotime( $days[ $i ] ) ) ) );
+	}
+	echo '</svg>';
+}
+
+/** A meter bar sized against the largest value. */
+function learning_resources_reports_meter( $value, $max ) {
+	return '<span class="lr-dash-meter" aria-hidden="true"><span style="width:' . esc_attr( max( 3, (int) round( (int) $value / max( 1, (int) $max ) * 100 ) ) ) . '%"></span></span>';
 }
 
 /** Workshops to report on: all upcoming, plus past ones that started within the period. */
@@ -99,12 +191,23 @@ function learning_resources_reports_render_overview() {
 	$days     = learning_resources_reports_range_days( isset( $_GET['range'] ) ? wp_unslash( $_GET['range'] ) : 30 ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 	$tracking = learning_resources_reports_tracking_enabled();
 	$views    = learning_resources_reports_totals( 'view', $days );
+	$reg_url  = add_query_arg( array( 'page' => 'learning-resources-registrations' ), admin_url( 'admin.php' ) );
 
-	echo '<div class="wrap"><h1>' . esc_html__( 'Learning reports', 'learning-resources' ) . '</h1>';
+	echo '<div class="wrap lr-dash">';
+	echo '<h1 class="screen-reader-text">' . esc_html__( 'Learning reports', 'learning-resources' ) . '</h1>';
+	learning_resources_reports_hero(
+		__( 'LEARNING REPORTS', 'learning-resources' ),
+		__( 'How people learn on your site', 'learning-resources' ),
+		__( 'Views, progress through learning paths and workshop registrations. Views count one visit per page per person per day, with no cookies.', 'learning-resources' ),
+		array(
+			array( 'label' => __( 'Workshop registrations', 'learning-resources' ), 'url' => $reg_url ),
+			array( 'label' => __( 'Settings', 'learning-resources' ), 'url' => admin_url( 'options-general.php?page=learning-resources' ) ),
+		)
+	);
 	learning_resources_reports_range_picker( $days, 'learning-resources-reports' );
 
 	if ( ! $tracking ) {
-		echo '<div class="notice notice-info inline"><p>' . wp_kses_post( sprintf(
+		echo '<div class="notice notice-info inline lr-dash-notice"><p>' . wp_kses_post( sprintf(
 			/* translators: %s: settings URL */
 			__( 'Page statistics are off, so views and learning-path progress are not being counted. Turn them on in <a href="%s">Settings &gt; Learning Resources</a>. Workshop registrations are always recorded.', 'learning-resources' ),
 			esc_url( admin_url( 'options-general.php?page=learning-resources' ) )
@@ -124,114 +227,146 @@ function learning_resources_reports_render_overview() {
 	$past_rows = array_filter( $rows, function ( $row ) { return $row['past']; } );
 	$attend    = learning_resources_reports_rate( array_sum( wp_list_pluck( $past_rows, 'attended' ) ), array_sum( wp_list_pluck( $past_rows, 'registered' ) ) );
 
-	echo '<div class="lr-cards">';
+	echo '<div class="lr-dash-stats">';
 	learning_resources_reports_card( __( 'Tutorial views', 'learning-resources' ), $tracking ? number_format_i18n( $by_type['tutorial'] ) : null );
 	learning_resources_reports_card( __( 'Workshop page views', 'learning-resources' ), $tracking ? number_format_i18n( $by_type['workshop'] ) : null );
 	learning_resources_reports_card( __( 'Insight views', 'learning-resources' ), $tracking ? number_format_i18n( $by_type['post'] ) : null );
 	learning_resources_reports_card( __( 'New registrations', 'learning-resources' ), number_format_i18n( learning_resources_reports_registrations_since( $days ) ) );
-	learning_resources_reports_card( __( 'On waitlists', 'learning-resources' ), number_format_i18n( $waitlist ), __( 'upcoming and recent workshops', 'learning-resources' ) );
-	learning_resources_reports_card( __( 'Attendance', 'learning-resources' ), null === $attend ? null : $attend . '%', __( 'workshops that have run', 'learning-resources' ) );
+	learning_resources_reports_card( __( 'On waitlists', 'learning-resources' ), number_format_i18n( $waitlist ), __( 'Upcoming and recent workshops', 'learning-resources' ) );
+	learning_resources_reports_card( __( 'Attendance', 'learning-resources' ), null === $attend ? null : $attend . '%', __( 'Workshops that have run', 'learning-resources' ) );
 	echo '</div>';
 
 	if ( $tracking ) {
 		$trend = learning_resources_reports_daily( 'view', $days );
-		$max   = max( 1, max( $trend ) );
-		echo '<div class="lr-card"><span>' . esc_html__( 'Views per day', 'learning-resources' ) . '</span><div class="lr-trend" aria-hidden="true">';
-		foreach ( $trend as $day => $total ) {
-			printf( '<i style="height:%1$d%%" title="%2$s: %3$d"></i>', (int) round( $total / $max * 100 ), esc_attr( $day ), (int) $total );
-		}
-		echo '</div></div>';
+		learning_resources_reports_panel_open( __( 'Views over time', 'learning-resources' ), learning_resources_reports_count_badge( array_sum( $trend ) ) );
+		learning_resources_reports_chart( $trend );
+		learning_resources_reports_panel_close();
 	}
 
 	// Workshops.
-	echo '<h2 class="lr-section">' . esc_html__( 'Workshops', 'learning-resources' ) . '</h2>';
+	learning_resources_reports_panel_open( __( 'Workshops', 'learning-resources' ), '<a class="lr-dash-action" href="' . esc_url( $reg_url ) . '">' . esc_html__( 'All registrations', 'learning-resources' ) . ' &rarr;</a>' );
 	if ( ! $rows ) {
-		echo '<p class="lr-muted">' . esc_html__( 'No upcoming or recent workshops.', 'learning-resources' ) . '</p>';
+		learning_resources_reports_empty( __( 'No upcoming or recent workshops.', 'learning-resources' ) );
 	} else {
-		echo '<table class="widefat striped"><thead><tr><th>' . esc_html__( 'Workshop', 'learning-resources' ) . '</th><th>' . esc_html__( 'Date', 'learning-resources' ) . '</th><th>' . esc_html__( 'Seats', 'learning-resources' ) . '</th><th>' . esc_html__( 'Registered', 'learning-resources' ) . '</th><th>' . esc_html__( 'Waitlist', 'learning-resources' ) . '</th><th>' . esc_html__( 'Attended', 'learning-resources' ) . '</th><th>' . esc_html__( 'No-shows', 'learning-resources' ) . '</th><th>' . esc_html__( 'Full', 'learning-resources' ) . '</th></tr></thead><tbody>';
+		echo '<div class="lr-dash-table-wrap"><table class="lr-dash-table"><thead><tr><th>' . esc_html__( 'Workshop', 'learning-resources' ) . '</th><th>' . esc_html__( 'Date', 'learning-resources' ) . '</th><th class="num">' . esc_html__( 'Seats', 'learning-resources' ) . '</th><th class="num">' . esc_html__( 'Registered', 'learning-resources' ) . '</th><th class="num">' . esc_html__( 'Waitlist', 'learning-resources' ) . '</th><th class="num">' . esc_html__( 'Attended', 'learning-resources' ) . '</th><th class="num">' . esc_html__( 'No-shows', 'learning-resources' ) . '</th><th>' . esc_html__( 'Full', 'learning-resources' ) . '</th></tr></thead><tbody>';
 		foreach ( $rows as $row ) {
-			$link = admin_url( 'admin.php?page=learning-resources-registrations&workshop=' . $row['id'] );
+			$link = add_query_arg( array( 'page' => 'learning-resources-registrations', 'workshop' => $row['id'] ), admin_url( 'admin.php' ) );
 			printf(
-				'<tr><td><a href="%1$s"><strong>%2$s</strong></a></td><td>%3$s</td><td>%4$s</td><td>%5$d</td><td>%6$d</td><td>%7$s</td><td>%8$s</td><td>%9$s</td></tr>',
+				'<tr><td><a href="%1$s"><strong>%2$s</strong></a></td><td>%3$s</td><td class="num">%4$s</td><td class="num">%5$d</td><td class="num">%6$d</td><td class="num">%7$s</td><td class="num">%8$s</td><td class="lr-dash-fill">%9$s</td></tr>',
 				esc_url( $link ),
 				esc_html( $row['title'] ),
 				esc_html( learning_resources_workshop_when_text( $row['id'] ) ),
 				$row['seats'] ? (int) $row['seats'] : esc_html__( 'No limit', 'learning-resources' ),
 				(int) $row['registered'],
 				(int) $row['waitlist'],
-				$row['past'] ? (int) $row['attended'] : '<span class="lr-muted">' . esc_html__( 'not yet', 'learning-resources' ) . '</span>',
-				null === $row['no_shows'] ? '<span class="lr-muted">–</span>' : (int) $row['no_shows'],
-				null === $row['fill_rate'] ? '<span class="lr-muted">–</span>' : '<span class="lr-bar" style="width:' . (int) min( 100, $row['fill_rate'] ) * 0.6 . 'px"></span>' . (int) $row['fill_rate'] . '%'
+				$row['past'] ? (int) $row['attended'] : '<span class="lr-dash-muted">' . esc_html__( 'Not yet', 'learning-resources' ) . '</span>',
+				null === $row['no_shows'] ? '<span class="lr-dash-muted">–</span>' : (int) $row['no_shows'],
+				null === $row['fill_rate'] ? '<span class="lr-dash-muted">–</span>' : learning_resources_reports_meter( min( 100, $row['fill_rate'] ), 100 ) . '<strong>' . (int) $row['fill_rate'] . '%</strong>' // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in the meter helper.
 			);
 		}
-		echo '</tbody></table>';
+		echo '</tbody></table></div>';
 	}
+	learning_resources_reports_panel_close();
 
 	// Learning paths.
-	echo '<h2 class="lr-section">' . esc_html__( 'Learning paths', 'learning-resources' ) . '</h2>';
-	echo '<p class="lr-muted">' . esc_html__( 'How many people go straight on from each lesson to the next one in the Module. The row losing the most people is highlighted.', 'learning-resources' ) . '</p>';
 	if ( ! $tracking ) {
-		echo '<p class="lr-muted">' . esc_html__( 'Turn on page statistics to see learning-path progress.', 'learning-resources' ) . '</p>';
+		learning_resources_reports_panel_open( __( 'Learning paths', 'learning-resources' ) );
+		learning_resources_reports_empty( __( 'Turn on page statistics to see learning-path progress.', 'learning-resources' ) );
+		learning_resources_reports_panel_close();
 	} else {
 		$funnels = learning_resources_reports_path_funnels( $days );
 		if ( ! $funnels ) {
-			echo '<p class="lr-muted">' . esc_html__( 'No Modules with two or more published tutorials yet.', 'learning-resources' ) . '</p>';
+			learning_resources_reports_panel_open( __( 'Learning paths', 'learning-resources' ) );
+			learning_resources_reports_empty( __( 'No Modules with two or more published tutorials yet.', 'learning-resources' ) );
+			learning_resources_reports_panel_close();
 		}
+		echo '<div class="lr-dash-grid">';
 		foreach ( $funnels as $funnel ) {
-			echo '<h3>' . esc_html( $funnel['name'] ) . '</h3><table class="widefat striped"><thead><tr><th>#</th><th>' . esc_html__( 'Lesson', 'learning-resources' ) . '</th><th>' . esc_html__( 'Views', 'learning-resources' ) . '</th><th>' . esc_html__( 'Went on to the next lesson', 'learning-resources' ) . '</th><th>' . esc_html__( 'Left the path here', 'learning-resources' ) . '</th></tr></thead><tbody>';
+			$top = max( 1, max( wp_list_pluck( $funnel['steps'], 'views' ) ) );
+			/* translators: %s: Module name */
+			learning_resources_reports_panel_open( sprintf( __( 'Path: %s', 'learning-resources' ), $funnel['name'] ) );
+			echo '<p class="lr-dash-muted lr-dash-intro">' . esc_html__( 'Views per lesson, and how many went straight on to the next one.', 'learning-resources' ) . '</p><ol class="lr-dash-steps">';
 			foreach ( $funnel['steps'] as $i => $step ) {
+				$went_on = null === $step['continued']
+					? esc_html__( 'Last lesson', 'learning-resources' )
+					/* translators: 1: people who went on, 2: percentage */
+					: esc_html( null === $step['continue_rate'] ? sprintf( __( '%d went on', 'learning-resources' ), (int) $step['continued'] ) : sprintf( __( '%1$d went on (%2$d%%)', 'learning-resources' ), (int) $step['continued'], (int) $step['continue_rate'] ) );
 				printf(
-					'<tr%1$s><td>%2$d</td><td><a href="%3$s">%4$s</a></td><td>%5$d</td><td>%6$s</td><td>%7$s</td></tr>',
-					$step['biggest_drop'] ? ' class="lr-drop"' : '',
+					'<li class="%1$s"><span class="lr-dash-steps__num">%2$d</span><div class="lr-dash-steps__text"><a href="%3$s">%4$s</a>%5$s<small>%6$s</small></div>%7$s<strong class="lr-dash-steps__count" title="%8$s">%9$s</strong></li>',
+					$step['biggest_drop'] ? 'is-drop' : '',
 					(int) $i + 1,
 					esc_url( get_edit_post_link( $step['id'] ) ),
 					esc_html( $step['title'] ),
-					(int) $step['views'],
-					null === $step['continued'] ? '<span class="lr-muted">' . esc_html__( 'last lesson', 'learning-resources' ) . '</span>' : (int) $step['continued'] . ( null === $step['continue_rate'] ? '' : ' (' . (int) $step['continue_rate'] . '%)' ),
-					null === $step['left'] ? '<span class="lr-muted">–</span>' : (int) $step['left']
+					$step['biggest_drop'] ? ' <span class="lr-dash-badge lr-dash-badge--warn">' . esc_html__( 'Biggest drop', 'learning-resources' ) . '</span>' : '',
+					$went_on, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above.
+					learning_resources_reports_meter( $step['views'], $top ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+					esc_attr__( 'Views', 'learning-resources' ),
+					esc_html( number_format_i18n( (int) $step['views'] ) )
 				);
 			}
-			echo '</tbody></table>';
+			echo '</ol>';
+			learning_resources_reports_panel_close();
 		}
+		echo '</div>';
 	}
+
+	echo '<div class="lr-dash-grid">';
 
 	// Most viewed.
-	if ( $tracking ) {
+	learning_resources_reports_panel_open( __( 'Most viewed', 'learning-resources' ) );
+	if ( ! $tracking ) {
+		learning_resources_reports_empty( __( 'Turn on page statistics to see the most viewed pages.', 'learning-resources' ) );
+	} elseif ( ! $views ) {
+		learning_resources_reports_empty( __( 'No views counted yet in this period.', 'learning-resources' ) );
+	} else {
 		arsort( $views );
-		echo '<h2 class="lr-section">' . esc_html__( 'Most viewed', 'learning-resources' ) . '</h2>';
-		if ( ! $views ) {
-			echo '<p class="lr-muted">' . esc_html__( 'No views counted yet in this period.', 'learning-resources' ) . '</p>';
-		} else {
-			$top = max( 1, reset( $views ) );
-			echo '<table class="widefat striped"><thead><tr><th>' . esc_html__( 'Page', 'learning-resources' ) . '</th><th>' . esc_html__( 'Type', 'learning-resources' ) . '</th><th>' . esc_html__( 'Views', 'learning-resources' ) . '</th></tr></thead><tbody>';
-			foreach ( array_slice( $views, 0, 15, true ) as $id => $total ) {
-				$type = get_post_type_object( get_post_type( $id ) );
-				printf( '<tr><td><a href="%1$s">%2$s</a></td><td>%3$s</td><td><span class="lr-bar" style="width:%4$dpx"></span>%5$d</td></tr>', esc_url( get_permalink( $id ) ), esc_html( get_the_title( $id ) ), esc_html( $type ? $type->labels->singular_name : '' ), (int) round( $total / $top * 120 ), (int) $total );
-			}
-			echo '</tbody></table>';
+		$top = max( 1, reset( $views ) );
+		echo '<ol class="lr-dash-ranked">';
+		foreach ( array_slice( $views, 0, 10, true ) as $id => $total ) {
+			$type = get_post_type_object( get_post_type( $id ) );
+			printf(
+				'<li><div class="lr-dash-ranked__text"><a href="%1$s">%2$s</a><span class="lr-dash-badge">%3$s</span></div>%4$s<strong>%5$s</strong></li>',
+				esc_url( get_permalink( $id ) ),
+				esc_html( get_the_title( $id ) ),
+				esc_html( $type ? $type->labels->singular_name : '' ),
+				learning_resources_reports_meter( $total, $top ), // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+				esc_html( number_format_i18n( (int) $total ) )
+			);
 		}
+		echo '</ol>';
 	}
+	learning_resources_reports_panel_close();
 
 	// Intelligent Code Assistant, when installed: in-lesson engagement lives there, so show it rather than tracking it twice.
-	echo '<h2 class="lr-section">' . esc_html__( 'Inside lessons', 'learning-resources' ) . '</h2>';
+	learning_resources_reports_panel_open( __( 'Inside lessons', 'learning-resources' ) );
 	if ( function_exists( 'intelligent_code_assistant_get_event_totals' ) && function_exists( 'intelligent_code_assistant_get_insights_range' ) ) {
 		$range  = intelligent_code_assistant_get_insights_range();
 		$totals = (array) intelligent_code_assistant_get_event_totals( $range );
-		$get    = function ( $key ) use ( $totals ) { return number_format_i18n( isset( $totals[ $key ] ) ? (int) $totals[ $key ] : 0 ); };
-		echo '<div class="lr-cards">';
-		learning_resources_reports_card( __( 'Code interactions', 'learning-resources' ), $get( 'total_interactions' ) );
-		learning_resources_reports_card( __( 'Explanations', 'learning-resources' ), $get( 'explain_code' ) );
-		learning_resources_reports_card( __( 'Questions asked', 'learning-resources' ), $get( 'ask_question' ) );
-		learning_resources_reports_card( __( 'Marked complete', 'learning-resources' ), $get( 'mark_complete' ) );
-		echo '</div><p>' . wp_kses_post( sprintf(
-			/* translators: %s: Reader Insights URL */
-			__( 'From Intelligent Code Assistant. For friction points, content gaps and recommendations, see <a href="%s">Reader Insights</a>.', 'learning-resources' ),
-			esc_url( admin_url( 'admin.php?page=intelligent-code-assistant-reader-insights' ) )
-		) ) . '</p>';
+		$get    = function ( $key ) use ( $totals ) { return isset( $totals[ $key ] ) ? (int) $totals[ $key ] : 0; };
+		$items  = array(
+			__( 'Code interactions', 'learning-resources' ) => $get( 'total_interactions' ),
+			__( 'Code explanations', 'learning-resources' ) => $get( 'explain_code' ),
+			__( 'Line explanations', 'learning-resources' ) => $get( 'explain_line' ),
+			__( 'Questions asked', 'learning-resources' )   => $get( 'ask_question' ),
+			__( 'Marked complete', 'learning-resources' )   => $get( 'mark_complete' ),
+		);
+		echo '<ul class="lr-dash-list">';
+		foreach ( $items as $label => $n ) {
+			printf( '<li><span>%1$s</span><strong>%2$s</strong></li>', esc_html( $label ), esc_html( number_format_i18n( $n ) ) );
+		}
+		echo '</ul>';
+		printf(
+			'<a class="lr-dash-link" href="%1$s"><strong>%2$s</strong><span>%3$s</span></a>',
+			esc_url( admin_url( 'admin.php?page=intelligent-code-assistant-reader-insights' ) ),
+			esc_html__( 'Reader Insights', 'learning-resources' ),
+			esc_html__( 'From Intelligent Code Assistant: which code examples readers struggle with, and what they ask.', 'learning-resources' )
+		);
 	} else {
-		echo '<p class="lr-muted">' . esc_html__( 'Install the Intelligent Code Assistant plugin to see how readers use code examples inside lessons: explanations, questions, completions and content gaps.', 'learning-resources' ) . '</p>';
+		learning_resources_reports_empty( __( 'Install the Intelligent Code Assistant plugin to see how readers use code examples inside lessons: explanations, questions, completions and content gaps.', 'learning-resources' ) );
 	}
-	echo '</div>';
+	learning_resources_reports_panel_close();
+
+	echo '</div></div>';
 }
 
 /* ------------------------------------------------------------------ Registrations screen */
@@ -247,40 +382,52 @@ function learning_resources_reports_render_registrations() {
 		$selected = $upcoming ? end( $upcoming )->ID : $workshops[0]->ID;
 	}
 
-	echo '<div class="wrap"><h1>' . esc_html__( 'Workshop registrations', 'learning-resources' ) . '</h1>';
+	echo '<div class="wrap lr-dash">';
+	echo '<h1 class="screen-reader-text">' . esc_html__( 'Workshop registrations', 'learning-resources' ) . '</h1>';
+	learning_resources_reports_hero(
+		__( 'LEARNING REPORTS', 'learning-resources' ),
+		__( 'Workshop registrations', 'learning-resources' ),
+		__( 'Who has registered, the waitlist and attendance for each workshop. Cancelling a seat offers it to the first person on the waitlist.', 'learning-resources' ),
+		array( array( 'label' => __( 'Back to overview', 'learning-resources' ), 'url' => admin_url( 'admin.php?page=learning-resources-reports' ) ) )
+	);
 	if ( isset( $_GET['lr_done'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'Saved.', 'learning-resources' ) . '</p></div>';
+		echo '<div class="notice notice-success is-dismissible lr-dash-notice"><p>' . esc_html__( 'Saved.', 'learning-resources' ) . '</p></div>';
 	}
 	if ( ! $workshops ) {
-		echo '<p>' . esc_html__( 'There are no workshops yet.', 'learning-resources' ) . '</p></div>';
+		learning_resources_reports_panel_open( __( 'Workshops', 'learning-resources' ) );
+		learning_resources_reports_empty( __( 'There are no workshops yet.', 'learning-resources' ) );
+		learning_resources_reports_panel_close();
+		echo '</div>';
 		return;
 	}
 
-	echo '<form method="get"><input type="hidden" name="page" value="learning-resources-registrations"><label>' . esc_html__( 'Workshop', 'learning-resources' ) . ' <select name="workshop" onchange="this.form.submit()">';
+	echo '<form method="get" class="lr-dash-toolbar"><input type="hidden" name="page" value="learning-resources-registrations"><label class="lr-dash-select"><span>' . esc_html__( 'Workshop', 'learning-resources' ) . '</span> <select name="workshop" onchange="this.form.submit()">';
 	foreach ( $workshops as $workshop ) {
 		$start = (string) get_post_meta( $workshop->ID, 'workshop_start', true );
 		printf( '<option value="%1$d" %2$s>%3$s%4$s</option>', (int) $workshop->ID, selected( $selected, $workshop->ID, false ), esc_html( get_the_title( $workshop ) ), $start ? esc_html( ' (' . substr( $start, 0, 10 ) . ')' ) : '' );
 	}
-	echo '</select></label> <noscript><button class="button">' . esc_html__( 'Show', 'learning-resources' ) . '</button></noscript></form>';
+	echo '</select></label> <noscript><button class="button">' . esc_html__( 'Show', 'learning-resources' ) . '</button></noscript>';
+	$csv = wp_nonce_url( admin_url( 'admin-post.php?action=learning_resources_registrations_csv&workshop=' . $selected ), 'lr_registrations_csv_' . $selected );
+	printf( '<span class="lr-dash-toolbar__actions"><a class="button" href="%1$s">%2$s</a> <a class="button" href="%3$s">%4$s</a></span></form>', esc_url( $csv ), esc_html__( 'Download CSV', 'learning-resources' ), esc_url( get_permalink( $selected ) ), esc_html__( 'View workshop page', 'learning-resources' ) );
 
 	$row  = learning_resources_reports_workshop_row( get_post( $selected ) );
 	$list = learning_resources_get_registrations( $selected );
-	echo '<div class="lr-cards">';
-	learning_resources_reports_card( __( 'Registered', 'learning-resources' ), $row['registered'], $row['seats'] ? sprintf( /* translators: %d: seats */ __( 'of %d seats', 'learning-resources' ), $row['seats'] ) : __( 'no seat limit', 'learning-resources' ) );
-	learning_resources_reports_card( __( 'Waitlist', 'learning-resources' ), $row['waitlist'] );
-	learning_resources_reports_card( __( 'Attended', 'learning-resources' ), $row['past'] ? $row['attended'] : null, $row['past'] ? '' : __( 'tick people off on the day', 'learning-resources' ) );
-	learning_resources_reports_card( __( 'Cancelled', 'learning-resources' ), $row['cancelled'] );
+	echo '<div class="lr-dash-stats">';
+	learning_resources_reports_card( __( 'Registered', 'learning-resources' ), number_format_i18n( $row['registered'] ), $row['seats'] ? sprintf( /* translators: %d: seats */ __( 'Of %d seats', 'learning-resources' ), $row['seats'] ) : __( 'No seat limit', 'learning-resources' ) );
+	learning_resources_reports_card( __( 'Waitlist', 'learning-resources' ), number_format_i18n( $row['waitlist'] ) );
+	learning_resources_reports_card( __( 'Attended', 'learning-resources' ), $row['past'] ? number_format_i18n( $row['attended'] ) : null, $row['past'] ? '' : __( 'Tick people off on the day', 'learning-resources' ) );
+	learning_resources_reports_card( __( 'Cancelled', 'learning-resources' ), number_format_i18n( $row['cancelled'] ) );
 	echo '</div>';
 
-	$csv = wp_nonce_url( admin_url( 'admin-post.php?action=learning_resources_registrations_csv&workshop=' . $selected ), 'lr_registrations_csv_' . $selected );
-	printf( '<p><a class="button" href="%1$s">%2$s</a> <a class="button-link" href="%3$s">%4$s</a></p>', esc_url( $csv ), esc_html__( 'Download CSV', 'learning-resources' ), esc_url( get_permalink( $selected ) ), esc_html__( 'View workshop page', 'learning-resources' ) );
-
+	learning_resources_reports_panel_open( get_the_title( $selected ), learning_resources_reports_count_badge( count( $list ) ) );
 	if ( ! $list ) {
-		echo '<p class="lr-muted">' . esc_html__( 'No registrations yet. Add the Workshop Registration block to the workshop page (the Code Crafted theme includes it) so people can sign up.', 'learning-resources' ) . '</p></div>';
+		learning_resources_reports_empty( __( 'No registrations yet. Add the Workshop Registration block to the workshop page (the Code Crafted theme includes it) so people can sign up.', 'learning-resources' ) );
+		learning_resources_reports_panel_close();
+		echo '</div>';
 		return;
 	}
 
-	echo '<table class="widefat striped"><thead><tr><th>' . esc_html__( 'Name', 'learning-resources' ) . '</th><th>' . esc_html__( 'Email', 'learning-resources' ) . '</th><th>' . esc_html__( 'Status', 'learning-resources' ) . '</th><th>' . esc_html__( 'Registered', 'learning-resources' ) . '</th><th>' . esc_html__( 'Came from', 'learning-resources' ) . '</th><th>' . esc_html__( 'Attended', 'learning-resources' ) . '</th><th></th></tr></thead><tbody>';
+	echo '<div class="lr-dash-table-wrap"><table class="lr-dash-table"><thead><tr><th>' . esc_html__( 'Name', 'learning-resources' ) . '</th><th>' . esc_html__( 'Email', 'learning-resources' ) . '</th><th>' . esc_html__( 'Status', 'learning-resources' ) . '</th><th>' . esc_html__( 'Registered', 'learning-resources' ) . '</th><th>' . esc_html__( 'Came from', 'learning-resources' ) . '</th><th>' . esc_html__( 'Attended', 'learning-resources' ) . '</th><th></th></tr></thead><tbody>';
 	foreach ( $list as $reg ) {
 		$action = function ( $do, $label, $class = 'button button-small' ) use ( $reg, $selected ) {
 			$url = wp_nonce_url( admin_url( 'admin-post.php?action=learning_resources_registration_action&do=' . $do . '&id=' . (int) $reg['id'] . '&workshop=' . (int) $selected ), 'lr_registration_' . (int) $reg['id'] );
@@ -291,7 +438,7 @@ function learning_resources_reports_render_registrations() {
 			$attended = $reg['attended'] ? $action( 'unattend', __( 'Yes, undo', 'learning-resources' ), 'button button-small button-primary' ) : $action( 'attend', __( 'Mark attended', 'learning-resources' ) );
 		}
 		printf(
-			'<tr><td>%1$s</td><td>%2$s</td><td class="lr-status-%3$s">%4$s</td><td>%5$s</td><td>%6$s</td><td>%7$s</td><td>%8$s</td></tr>',
+			'<tr><td><strong>%1$s</strong></td><td>%2$s</td><td><span class="lr-dash-badge lr-dash-status-%3$s">%4$s</span></td><td>%5$s</td><td>%6$s</td><td>%7$s</td><td class="lr-dash-row-actions">%8$s</td></tr>',
 			esc_html( '' !== $reg['name'] ? $reg['name'] : __( '(removed)', 'learning-resources' ) ),
 			esc_html( $reg['email'] ),
 			esc_attr( $reg['status'] ),
@@ -302,7 +449,9 @@ function learning_resources_reports_render_registrations() {
 			'cancelled' === $reg['status'] ? '' : $action( 'cancel', __( 'Cancel', 'learning-resources' ), 'button-link-delete' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 		);
 	}
-	echo '</tbody></table><p class="lr-muted">' . esc_html__( 'Cancelling someone who holds a seat gives it to the first person on the waitlist and emails them. Names and emails are removed automatically after the retention period set in Settings > Learning Resources.', 'learning-resources' ) . '</p></div>';
+	echo '</tbody></table></div><p class="lr-dash-muted lr-dash-foot">' . esc_html__( 'Names and emails are removed automatically after the retention period set in Settings > Learning Resources.', 'learning-resources' ) . '</p>';
+	learning_resources_reports_panel_close();
+	echo '</div>';
 }
 
 function learning_resources_reports_registration_action() {
