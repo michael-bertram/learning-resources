@@ -15,7 +15,7 @@ A WordPress plugin that owns the **content model** for a learning site: Learning
 - `includes/editor.php` + `assets/js/editor-panels.js`: Gutenberg sidebar panels (plain JS, no build step).
 - `blocks/tutorial-steps/`: dynamic block that renders the `tutorial_steps` meta.
 - `includes/ai/`: optional features, each switchable in Settings > Learning Resources.
-- `includes/reports/`: workshop registration (`registrations.php`), cookie-free page statistics (`tracking.php` + `assets/js/track.js`), the Learning reports and Registrations screens (`admin.php`), report abilities, and WordPress-free helpers in `pure.php`. Tables: `{prefix}lr_registrations`, `{prefix}lr_daily_stats`, created by `learning_resources_reports_install()`; bump `LEARNING_RESOURCES_REPORTS_DB` when the schema changes.
+- `includes/reports/`: workshop registration (`registrations.php`), cookie-free page statistics (`tracking.php` + `assets/js/track.js`), the Learning reports and Registrations screens (`admin.php`, styled by `assets/css/reports-admin.css` to match the Intelligent Code dashboards), report abilities, and WordPress-free helpers in `pure.php`. Tables: `{prefix}lr_registrations`, `{prefix}lr_daily_stats`, created by `learning_resources_reports_install()`; bump `LEARNING_RESOURCES_REPORTS_DB` when the schema changes.
 - `blocks/workshop-register/`: the public registration form (dynamic block, plain-JS view script).
 - `tests/pure-functions-test.php`: WordPress-free checks for sanitizers, price parsing and anchors.
 
